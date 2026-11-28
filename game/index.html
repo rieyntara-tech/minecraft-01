@@ -3,14 +3,227 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pocket Quarry</title>
+<title>LUMEN RIFT — a voxel sandbox where night falls upward</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #11141b; }
-  #game { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; touch-action: none; }
+  :root {
+    --lumen: #6bf7d8;
+    --amber: #f2c063;
+    --ink: #080d1a;
+    --panel: rgba(10, 16, 32, 0.78);
+    --line: rgba(107, 247, 216, 0.28);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #080d1a; }
+  body { font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; color: #eaf6f2; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
+  #hud::after {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 62%, rgba(2, 5, 12, 0.42) 100%);
+    opacity: 0.8;
+  }
+  #hud.is-night::after { background: radial-gradient(ellipse at center, transparent 45%, rgba(10, 30, 55, 0.55) 100%); }
+
+  .panel {
+    position: absolute; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 14px; backdrop-filter: blur(6px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+
+  #clock-panel { top: 18px; left: 18px; min-width: 188px; }
+  .clock-row { display: flex; align-items: baseline; gap: 8px; }
+  #clock-time { font-size: 30px; font-weight: 700; letter-spacing: 0.04em; color: #f7fbf4; font-variant-numeric: tabular-nums; }
+  #clock-day { font-size: 11px; letter-spacing: 0.16em; color: rgba(234, 246, 242, 0.62); text-transform: uppercase; }
+  #clock-phase { margin-top: 4px; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(242, 192, 99, 0.9); }
+  #clock-phase.night { color: var(--lumen); text-shadow: 0 0 12px rgba(107, 247, 216, 0.7); }
+
+  #goal-panel { top: 18px; right: 18px; width: 220px; }
+  .goal-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .goal-title { font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: rgba(234, 246, 242, 0.62); }
+  .goal-count { font-size: 20px; font-weight: 700; color: var(--lumen); }
+  .goal-count span { font-size: 12px; color: rgba(234, 246, 242, 0.55); }
+  .goal-bar { margin-top: 7px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+  #lumen-bar { height: 100%; width: 0%; border-radius: 3px; background: linear-gradient(90deg, #3ad6bd, var(--lumen)); box-shadow: 0 0 14px rgba(107, 247, 216, 0.8); transition: width 0.25s ease; }
+  .goal-hint { margin-top: 6px; font-size: 10px; letter-spacing: 0.06em; color: rgba(234, 246, 242, 0.5); }
+
+  #crosshair { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); }
+  #crosshair::before, #crosshair::after { content: ""; position: absolute; background: rgba(240, 255, 250, 0.85); box-shadow: 0 0 4px rgba(0, 0, 0, 0.8); }
+  #crosshair::before { left: 10px; top: 2px; width: 2px; height: 18px; }
+  #crosshair::after { top: 10px; left: 2px; height: 2px; width: 18px; }
+  #hud.is-night #crosshair::before, #hud.is-night #crosshair::after { background: var(--lumen); }
+
+  #hotbar {
+    position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 6px; padding: 8px; border-radius: 12px;
+    background: rgba(6, 12, 24, 0.72); border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45); backdrop-filter: blur(6px);
+  }
+  .slot {
+    position: relative; width: 60px; height: 62px; border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.035);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    transition: transform 0.1s ease, border-color 0.1s ease;
+  }
+  .slot.selected { border-color: var(--lumen); background: rgba(107, 247, 216, 0.13); transform: translateY(-4px); box-shadow: 0 0 16px rgba(107, 247, 216, 0.25); }
+  .slot-key { position: absolute; top: 3px; left: 5px; font-size: 9px; color: rgba(255, 255, 255, 0.42); }
+  .slot-swatch { width: 24px; height: 24px; border-radius: 4px; background: var(--swatch); box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.22); }
+  .slot-name { font-size: 8.5px; letter-spacing: 0.03em; color: rgba(255, 255, 255, 0.65); text-align: center; line-height: 1; }
+  .slot-count { position: absolute; right: 4px; bottom: 2px; font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000; }
+
+  #hint {
+    position: absolute; bottom: 100px; left: 50%; transform: translateX(-50%);
+    font-size: 11px; letter-spacing: 0.07em; color: rgba(234, 246, 242, 0.6);
+    background: rgba(6, 12, 24, 0.55); padding: 6px 12px; border-radius: 20px; white-space: nowrap;
+  }
+  #hint b { color: var(--amber); font-weight: 600; }
+
+  #toast {
+    position: absolute; top: 112px; left: 50%; transform: translate(-50%, -8px);
+    background: rgba(10, 22, 34, 0.9); border: 1px solid var(--line); border-radius: 8px;
+    padding: 9px 18px; font-size: 13px; letter-spacing: 0.04em; color: var(--lumen);
+    opacity: 0; transition: opacity 0.25s ease, transform 0.25s ease; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  #flash { position: fixed; inset: 0; pointer-events: none; z-index: 6; background: radial-gradient(circle, rgba(107, 247, 216, 0.55), rgba(18, 40, 80, 0.2)); opacity: 0; }
+  #flash.run { animation: pulse 1.2s ease-out; }
+  @keyframes pulse { 0% { opacity: 0; } 18% { opacity: 0.75; } 100% { opacity: 0; } }
+
+  .overlay {
+    position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; padding: 28px;
+    background: radial-gradient(ellipse at 50% 35%, rgba(16, 34, 56, 0.9), rgba(4, 8, 18, 0.97) 70%);
+  }
+  .overlay.hidden { display: none; }
+  #title-screen { cursor: pointer; }
+  .kicker { font-size: 11px; letter-spacing: 0.42em; text-transform: uppercase; color: var(--lumen); opacity: 0.85; margin-bottom: 14px; }
+  h1 {
+    margin: 0; font-size: clamp(3rem, 9vw, 7rem); font-weight: 800; letter-spacing: 0.08em; line-height: 0.92;
+    color: #f4fffb; text-shadow: 0 0 44px rgba(107, 247, 216, 0.45), 0 6px 0 rgba(0, 0, 0, 0.35);
+  }
+  h1 .rift { color: var(--lumen); }
+  .tagline { margin: 18px 0 6px; font-size: clamp(1rem, 2vw, 1.3rem); color: #e8f6f1; opacity: 0.9; max-width: 560px; }
+  .tagline em { color: var(--amber); font-style: normal; }
+  .seed-line { font-size: 11px; letter-spacing: 0.12em; color: rgba(234, 246, 242, 0.45); text-transform: uppercase; }
+  .cta {
+    margin-top: 28px; padding: 15px 38px; border-radius: 40px; border: 1px solid rgba(107, 247, 216, 0.6);
+    background: rgba(107, 247, 216, 0.12); color: #eafff9; font-size: 14px; letter-spacing: 0.26em;
+    text-transform: uppercase; box-shadow: 0 0 32px rgba(107, 247, 216, 0.22), inset 0 0 18px rgba(107, 247, 216, 0.08);
+    animation: breathe 3.2s ease-in-out infinite;
+  }
+  @keyframes breathe { 0%, 100% { box-shadow: 0 0 22px rgba(107, 247, 216, 0.18); } 50% { box-shadow: 0 0 44px rgba(107, 247, 216, 0.4); } }
+  .controls {
+    margin-top: 30px; display: grid; grid-template-columns: repeat(2, minmax(200px, 1fr)); gap: 7px 26px;
+    font-size: 12px; color: rgba(234, 246, 242, 0.72); text-align: left; max-width: 560px;
+  }
+  .controls span b { color: var(--amber); font-weight: 600; }
+  .twist-note { margin-top: 22px; font-size: 12px; color: rgba(107, 247, 216, 0.8); max-width: 540px; line-height: 1.6; }
+  .footnote { margin-top: 16px; font-size: 10px; letter-spacing: 0.1em; color: rgba(234, 246, 242, 0.3); text-transform: uppercase; }
+
+  .sheet {
+    width: min(460px, 92vw); background: rgba(8, 16, 30, 0.94); border: 1px solid var(--line);
+    border-radius: 16px; padding: 30px 32px; text-align: left; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+  }
+  .sheet h2 { margin: 0 0 6px; font-size: 26px; letter-spacing: 0.16em; text-transform: uppercase; }
+  .sheet p { margin: 0 0 18px; font-size: 13px; line-height: 1.6; color: rgba(234, 246, 242, 0.7); }
+  .sheet label { display: block; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(234, 246, 242, 0.5); margin-bottom: 6px; }
+  .seed-row { display: flex; gap: 8px; margin-bottom: 18px; }
+  input[type="text"] {
+    flex: 1; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #eaf6f2; border-radius: 8px; padding: 10px 12px; font: inherit; font-size: 14px; outline: none;
+  }
+  input[type="text"]:focus { border-color: var(--lumen); }
+  button {
+    cursor: pointer; font: inherit; font-size: 13px; letter-spacing: 0.08em; color: #04100d;
+    background: var(--lumen); border: none; border-radius: 8px; padding: 11px 18px; font-weight: 700;
+    transition: filter 0.15s ease, transform 0.1s ease;
+  }
+  button:hover { filter: brightness(1.1); }
+  button:active { transform: translateY(1px); }
+  button.ghost { background: rgba(107, 247, 216, 0.1); color: var(--lumen); border: 1px solid rgba(107, 247, 216, 0.4); }
+  .sheet .actions { display: flex; gap: 10px; }
+  .sheet .actions button { flex: 1; }
+  .meta { margin-top: 20px; font-size: 11px; line-height: 1.7; color: rgba(234, 246, 242, 0.42); }
+  .meta b { color: rgba(234, 246, 242, 0.7); }
+  #lose-screen h2 { color: #ff8f7a; }
+  #win-screen h2 { color: var(--lumen); }
+  #win-screen .sheet, #lose-screen .sheet { text-align: center; }
+  #lose-screen .sheet .actions, #win-screen .sheet .actions { margin-top: 20px; }
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Pocket Quarry: dig through the block ground, place blocks and bring up six gems"></canvas>
-<script type="module" src="./src/main.js"></script>
+<canvas id="game" aria-label="LUMEN RIFT: a voxel sandbox where night flips gravity toward floating islands"></canvas>
+
+<div id="hud">
+  <div id="clock-panel" class="panel">
+    <div class="clock-row"><span id="clock-time">06:00</span><span id="clock-day">DAY 1</span></div>
+    <div id="clock-phase">DAY · GRAVITY NORMAL</div>
+  </div>
+  <div id="goal-panel" class="panel">
+    <div class="goal-head"><span class="goal-title">Lumen gathered</span><span class="goal-count"><span id="lumen-score">0</span><span> / <span id="lumen-goal">20</span></span></span></div>
+    <div class="goal-bar"><div id="lumen-bar"></div></div>
+    <div class="goal-hint">Mine glowing veins · at night gravity lifts you</div>
+  </div>
+  <div id="crosshair"></div>
+  <div id="hint"><b>LMB</b> mine · <b>RMB</b> place · <b>1–8</b> / wheel select · <b>Space</b> jump · <b>Esc</b> pause</div>
+  <div id="hotbar"></div>
+  <div id="toast"></div>
+</div>
+<div id="flash"></div>
+
+<div id="title-screen" class="overlay">
+  <div class="kicker">A voxel sandbox with one bent rule</div>
+  <h1>LUMEN <span class="rift">RIFT</span></h1>
+  <p class="tagline">By day, mine and build the broken valley. At dusk the world turns over: <em>gravity flips</em> and the sky islands pull you up into the light.</p>
+  <div class="seed-line" id="title-seed">seed 7</div>
+  <div class="cta">Click to play</div>
+  <div class="controls">
+    <span><b>WASD</b> move · <b>Shift</b> run</span>
+    <span><b>Mouse</b> look · <b>Space</b> jump</span>
+    <span><b>Left click</b> mine block</span>
+    <span><b>Right click</b> place block</span>
+    <span><b>1–8 / wheel</b> hotbar</span>
+    <span><b>Esc</b> pause &amp; restart</span>
+  </div>
+  <p class="twist-note">Collect 20 lumen to seal the rift. Every shard you mine lights the night — place it to keep a platform glowing while you climb the upside-down sky.</p>
+  <div class="footnote">Seeded, offline, no textures · your blocks are cubes, your night is a ladder</div>
+</div>
+
+<div id="pause-menu" class="overlay hidden">
+  <div class="sheet">
+    <h2>Paused</h2>
+    <p>The rift is holding still. Resume, or start a fresh valley from a new seed.</p>
+    <label for="pause-seed">World seed</label>
+    <div class="seed-row">
+      <input id="pause-seed" type="text" value="7" autocomplete="off" spellcheck="false">
+      <button id="restart-btn" class="ghost">Restart</button>
+    </div>
+    <div class="actions">
+      <button id="resume-btn">Resume</button>
+    </div>
+    <div class="meta"><b>Goal:</b> mine 20 lumen. <b>Night rule:</b> gravity points up — hold Space to push down, ride the current to the floating islands. Fall past the world's edge and the rift keeps a little of your light.</div>
+  </div>
+</div>
+
+<div id="lose-screen" class="overlay hidden">
+  <div class="sheet">
+    <h2>Swallowed by the rift</h2>
+    <p>You drifted past the edge of the world. The rift took <span id="lose-amount">−0 lumen</span> before it spat you back onto the moss.</p>
+    <div class="actions"><button id="respawn-btn">Respawn at dawn</button></div>
+  </div>
+</div>
+
+<div id="win-screen" class="overlay hidden">
+  <div class="sheet">
+    <h2>Rift sealed</h2>
+    <p>Twenty lumen burn steady in your pack. The floating islands hang quiet, lit from below. The valley is yours to keep building — day or night.</p>
+    <div class="actions"><button id="win-btn">Keep building</button></div>
+  </div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>
