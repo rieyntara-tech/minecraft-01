@@ -51,20 +51,20 @@ export class Hud {
   }
 
   showTitle(visible) {
-    this.title.style.display = visible ? '' : 'none';
+    this.title.classList.toggle('hidden', !visible);
   }
 
   showPause(visible) {
-    this.pause.style.display = visible ? '' : 'none';
+    this.pause.classList.toggle('hidden', !visible);
   }
 
   showLose(visible, amount = 0) {
-    this.lose.style.display = visible ? '' : 'none';
+    this.lose.classList.toggle('hidden', !visible);
     if (visible) this.loseAmount.textContent = `−${amount} lumen`;
   }
 
   showWin(visible) {
-    this.win.style.display = visible ? '' : 'none';
+    this.win.classList.toggle('hidden', !visible);
   }
 
   setSeed(seed, label) {

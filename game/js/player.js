@@ -94,7 +94,6 @@ export class Player {
       this.onGround = false;
     }
     this.velocity.y += gravityDir * GRAVITY * dt;
-    if (this.onGround && this.velocity.y * gravityDir > 0) this.velocity.y = 0;
 
     const wasFalling = this.velocity.y * gravityDir > 0;
     this.onGround = false;

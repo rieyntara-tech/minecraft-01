@@ -356,9 +356,9 @@ export class World {
     const tDeltaX = dx !== 0 ? Math.abs(1 / dx) : Infinity;
     const tDeltaY = dy !== 0 ? Math.abs(1 / dy) : Infinity;
     const tDeltaZ = dz !== 0 ? Math.abs(1 / dz) : Infinity;
-    const tMaxX = dx !== 0 ? ((dx > 0 ? x + 1 - origin.x : origin.x - x) * tDeltaX) : Infinity;
-    const tMaxY = dy !== 0 ? ((dy > 0 ? y + 1 - origin.y : origin.y - y) * tDeltaY) : Infinity;
-    const tMaxZ = dz !== 0 ? ((dz > 0 ? z + 1 - origin.z : origin.z - z) * tDeltaZ) : Infinity;
+    let tMaxX = dx !== 0 ? ((dx > 0 ? x + 1 - origin.x : origin.x - x) * tDeltaX) : Infinity;
+    let tMaxY = dy !== 0 ? ((dy > 0 ? y + 1 - origin.y : origin.y - y) * tDeltaY) : Infinity;
+    let tMaxZ = dz !== 0 ? ((dz > 0 ? z + 1 - origin.z : origin.z - z) * tDeltaZ) : Infinity;
     let nx = 0;
     let ny = 0;
     let nz = 0;

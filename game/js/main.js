@@ -351,4 +351,14 @@ function frame(now) {
 player.syncCamera();
 requestAnimationFrame(frame);
 
-window.__lumenRift = { world, player, dayNight, game, inventory, seed };
+// A small handle for local debugging and the automated play-through.
+window.__lumenRift = {
+  world,
+  player,
+  dayNight,
+  game,
+  inventory,
+  seed,
+  mine: () => mineAt(currentTarget()),
+  place: () => placeAt(currentTarget()),
+};
